@@ -1,0 +1,4 @@
+# ETL only (scripts/build_embeddings.py); the API container does not need these.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0
+transformers==5.22.2
