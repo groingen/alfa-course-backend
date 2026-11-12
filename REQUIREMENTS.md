@@ -72,7 +72,7 @@ Status: **Done** (implemented and tested), **Partial** (works in a reduced form,
 | 15 | `stage2_top1_components` and all listed log fields | Partial | Present; ladder and annotation-conflict fields are null |
 | 16 | Profiles 1-6 as predicates | Partial | Level, format, gate, quota, paid and query predicates tested on the real catalog; cluster/industry/ladder expectations are blocked (S1). Item-level expectations are illustrative in the source |
 | 16 | Cross-profile checks 1-15 | Partial | 1, 2, 4, 6 (without date), 8, 9, 11, 12, 14, 15 tested; 3, 5, 7, 10, 13 blocked (S1) |
-| 16 | Profiles delivered as JSON with predicates | Not done | Depends on O2 for the cluster/industry predicates |
+| 16 | Profiles delivered as JSON with predicates | Not done | Depends on S1 for the cluster/industry predicates |
 | 17 | README content | Done | README.md, with unsupported parts marked |
 
 ## Part II — Day 2 addendum
