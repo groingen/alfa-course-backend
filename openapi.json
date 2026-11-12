@@ -28,16 +28,35 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RecommendationsResponse"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RecommendationsResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BrowseResponse"
+                    }
+                  ],
+                  "title": "Response Recommendations Api Recommendations Post",
+                  "discriminator": {
+                    "propertyName": "mode",
+                    "mapping": {
+                      "recommendations": "#/components/schemas/RecommendationsResponse",
+                      "browse": "#/components/schemas/BrowseResponse"
+                    }
+                  }
                 }
               }
             }
           },
-          "409": {
-            "description": "Browse profile: use GET /api/browse"
-          },
           "422": {
-            "description": "Invalid profile"
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -155,6 +174,12 @@
       },
       "BrowseResponse": {
         "properties": {
+          "mode": {
+            "type": "string",
+            "const": "browse",
+            "title": "Mode",
+            "default": "browse"
+          },
           "layer_1_stories": {
             "items": {
               "$ref": "#/components/schemas/Story"
@@ -498,6 +523,12 @@
       },
       "RecommendationsResponse": {
         "properties": {
+          "mode": {
+            "type": "string",
+            "const": "recommendations",
+            "title": "Mode",
+            "default": "recommendations"
+          },
           "block_1": {
             "items": {
               "$ref": "#/components/schemas/ContentCard"

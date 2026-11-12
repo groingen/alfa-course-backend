@@ -8,7 +8,7 @@ Status: **Done** (implemented and tested), **Partial** (works in a reduced form,
 
 | Requirement | Status | Where / note |
 |---|---|---|
-| CSV at `data/unified_catalog_clean.csv`, no substitute records | Done locally / Open O5 | File placed and used; committing it awaits O5 |
+| CSV at `data/unified_catalog_clean.csv`, no substitute records | Done | Committed with the derived embeddings (B8) |
 | Preserve item IDs and Russian text | Done | `app/services/catalog.py`; `tests/test_real_catalog.py` |
 | Inventory actual `item_type` values before mapping | Done | 7 types, see README; `scripts/audit_catalog.py` |
 | Explicit booleans, numeric/null parsing, missingness preserved | Done | `catalog.py`; `tests/test_catalog.py` |
@@ -19,8 +19,10 @@ Status: **Done** (implemented and tested), **Partial** (works in a reduced form,
 | Unique IDs, duplicates, malformed values, full-file counts | Done | audit: 1524 rows, all valid, no duplicates |
 | Use supplied `search_text`, no translation | Done | `scripts/build_embeddings.py` |
 | Real embeddings, explicit item_id mapping, dimension 312 validated | Done | `embeddings_index.json`; engine rejects mismatches |
-| Search project inputs for topic/tag/industry/date/preview data | Done | None exist in the repository, zip or attachments |
-| Keep inferred metadata separate with provenance | N/A so far | Nothing is inferred (O2) |
+| Search project inputs for topic/tag/industry/date/preview data | Blocked S1 | They exist in the original PostgreSQL backup, which was described but not supplied |
+| Audit the CSV against the original database (mappings, ratings, interactions, RecommendedItems, authors, tariffs, paid/trial semantics) | Blocked S1 | Only description-level comparison done: per-type counts match; lessons 414 vs 508 unexplained |
+| Raw backup kept out of Git; paid lesson bodies never exposed | Done | `data/raw/` ignored; `search_text` holds no lesson bodies; embeddings computed locally |
+| Keep inferred metadata separate with provenance | N/A so far | Nothing is inferred; source metadata comes first (B6) |
 | No preview links built from flags or slugs | Done | `preview_url` is always null |
 | Health/logs distinguish catalog loading, model readiness, mock, degraded | Done | `/health`, `engine_loader.py` |
 
@@ -31,9 +33,9 @@ Status: **Done** (implemented and tested), **Partial** (works in a reduced form,
 | 2 | Q1 needs and block 1 formats | Done | `taxonomy.NEEDS`; `template` type absent from catalog (T15) |
 | 2 | Skips: all skipped → browse; Q1 skipped → `unspecified` | Done | `endpoints/recommendations.py`, `recsys.py` |
 | 3 | 8 clusters, 32 topics, 35 tags, lookup by (type, name) | Done | `taxonomy.py`; Russian labels are back-translations (T8) |
-| 3 | Q2 as the main relevance signal via A/B/C | Blocked | No item-to-topic/tag relations (O2); all items are C |
+| 3 | Q2 as the main relevance signal via A/B/C | Blocked | No item-to-topic/tag relations (S1); all items are C |
 | 4 | 12 industries, adjacency matrix, boost values | Done | `taxonomy.INDUSTRIES`, `rules.industry_fit` |
-| 4 | Per-card `industry_fit` and Stage 2 boost | Blocked | No item industry labels (O2); fit is `unknown`, boost 0 |
+| 4 | Per-card `industry_fit` and Stage 2 boost | Blocked | No item industry labels (S1); fit is `unknown`, boost 0 |
 | 5 | Level values, Q2 defaults, `level_source` | Done | `rules.default_level`; telemetry |
 | 5 | First click raises, never lowers; L2 neutral | Done | `rules.raise_level`; `first_click_item_id` (B4) |
 | 5 | Stage gate | Done | `recsys._bucket`; B2 for unknown |
@@ -52,15 +54,15 @@ Status: **Done** (implemented and tested), **Partial** (works in a reduced form,
 | 9 | Calibration rules, `calibration_decision`, min `w_sem` 1.5 | Partial | Process and log in DECISIONS.md; no calibration run: Profile 1 scenario needs industry labels |
 | 9 | Tiebreak count, date, item_id | Partial | No dates (T14) |
 | 9 | Rule priority: hard filters, quota, groups, score | Done | `get_recommendations` |
-| 10 | Block 1 ordering, five cards, no gaps | Done | Groups degenerate to C (O2) |
+| 10 | Block 1 ordering, five cards, no gaps | Done | Groups degenerate to C (S1) |
 | 10 | Paid placement, `no_free_first` | Done | B1; `free_preview_first` always false |
-| 11 | Block 2: two free + paid course from A/B, third free fallback, no repeats | Partial | Implemented; the paid slot never fills because A/B are empty (O2) |
+| 11 | Block 2: two free + paid course from A/B, third free fallback, no repeats | Partial | Implemented; the paid slot never fills because A/B are empty (S1) |
 | 11 | Unknown quota in block 2 | Done | B3 |
-| 12 | Ladder L0a-L5, ETL candidate table, validators, coverage stats, `fallback_used_once`, `format_softened` | Blocked | Needs the course topic anchor and same-topic/cluster relations (O2). L0a also needs preview items, which the catalog lacks |
+| 12 | Ladder L0a-L5, ETL candidate table, validators, coverage stats, `fallback_used_once`, `format_softened` | Blocked | Needs the course topic anchor and same-topic/cluster relations (S1). L0a also needs preview items, which the catalog lacks |
 | 13 | Browse triggers; no Stage 2; popularity order; no growth | Done | `get_browse`; T14 |
 | 13 | Layer 1 stories | Blocked | Needs item topics; hidden with `stories_shortfall` |
 | 13 | Layer 2 showcase, format cycle, shortfall rules, no story duplicates | Done | nine cards (T17) |
-| 13 | Layer 3 trial courses, hidden below two | Done / Open O1 | Empty on this catalog under the literal reading |
+| 13 | Layer 3 trial courses, hidden below two | Done | Empty on this catalog under the literal reading (B5, provisional until S1) |
 | 13 | Layer 4 navigation, eight chips | Done | cluster ids; chip click behaviour is client-side |
 | 13 | Forbidden content in browse | Done | response validator in `schemas.py` |
 | 14 | Paid display rules, three states, labels | Done | `recsys._next_step`, `_card`; L5 note not reachable (ladder blocked) |
@@ -68,8 +70,8 @@ Status: **Done** (implemented and tested), **Partial** (works in a reduced form,
 | 15 | `why_recommended` from profile/material overlap | Partial | Built from need, type, stage and semantic match only; no cluster or industry claims without labels |
 | 15 | One primary button, at most one secondary link, action matrix | Partial | Recorded vs upcoming webinar and document subtype are not in the data; see README limitations |
 | 15 | `stage2_top1_components` and all listed log fields | Partial | Present; ladder and annotation-conflict fields are null |
-| 16 | Profiles 1-6 as predicates | Partial | Level, format, gate, quota, paid and query predicates tested on the real catalog; cluster/industry/ladder expectations are blocked (O2). Item-level expectations are illustrative in the source |
-| 16 | Cross-profile checks 1-15 | Partial | 1, 2, 4, 6 (without date), 8, 9, 11, 12, 14, 15 tested; 3, 5, 7, 10, 13 blocked (O2) |
+| 16 | Profiles 1-6 as predicates | Partial | Level, format, gate, quota, paid and query predicates tested on the real catalog; cluster/industry/ladder expectations are blocked (S1). Item-level expectations are illustrative in the source |
+| 16 | Cross-profile checks 1-15 | Partial | 1, 2, 4, 6 (without date), 8, 9, 11, 12, 14, 15 tested; 3, 5, 7, 10, 13 blocked (S1) |
 | 16 | Profiles delivered as JSON with predicates | Not done | Depends on O2 for the cluster/industry predicates |
 | 17 | README content | Done | README.md, with unsupported parts marked |
 
@@ -81,7 +83,7 @@ Status: **Done** (implemented and tested), **Partial** (works in a reduced form,
 | A: paid never first in block 1 except `learn`; after free slots in block 2 | Done | B1; response validator |
 | A: paid without preview not in block 1 for non-learn, `no_free_first` | Done | `get_recommendations` |
 | A: one benefit sentence, no numeric promises, no content disclosure | Done | catalog description only |
-| A: UAT example texts for profiles 1-3 | Blocked | Need topic/industry relations (O2) |
+| A: UAT example texts for profiles 1-3 | Blocked | Need topic/industry relations (S1) |
 | A: no pop-ups or modals | N/A | Frontend |
 | B: action matrix; no "quick test"; "sign up" only for live webinars | Done / Partial | `NEXT_STEPS`; live webinars cannot be identified |
 | B: checklist is a content item mapped to document | Done | button chosen by the word in the title |
@@ -96,7 +98,7 @@ Status: **Done** (implemented and tested), **Partial** (works in a reduced form,
 | `BaseRecommendationEngine` with three methods | Done | `base_engine.py` |
 | Mock engine: five + three cards, free first, explanations, micro-actions | Done | `mock_engine.py`, labelled synthetic |
 | Telemetry sample | Done / T10 | formula-consistent values |
-| `POST /api/recommendations` | Done / Open O4 | browse profiles: interim 409 |
+| `POST /api/recommendations` | Done | browse profiles get the browse payload, `mode` field (B7) |
 | `POST /api/recommendations/baseline` | Done | text match on `search_text` |
 | `GET /api/browse` | Done | backend layer names |
 | `GET /health` | Done, extended | readiness fields added |

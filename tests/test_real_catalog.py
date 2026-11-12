@@ -141,6 +141,8 @@ def test_api_serves_real_catalog(real_data_dir):
         assert response.status_code == 200 and response.json()["telemetry"]["mode"] == "ml_production"
         assert {card["item_type"] for card in response.json()["block_1"]} <= {"document", "calculator"}
         assert client.post("/api/recommendations", json={"need": "route", "first_click_item_id": "missing"}).status_code == 422
-        assert client.post("/api/recommendations", json={"is_skipped": True}).status_code == 409
+        for profile in ({"is_skipped": True}, {"need": "browse"}, {}, {"cluster": "unknown"}):
+            skipped = client.post("/api/recommendations", json=profile).json()
+            assert skipped["mode"] == "browse" and skipped == client.get("/api/browse").json()
         assert len(client.get("/api/browse").json()["layer_2_showcase"]) == 9
         assert len(client.post("/api/recommendations/baseline", json={"query_topic": "договор", "top_k": 3}).json()) == 3

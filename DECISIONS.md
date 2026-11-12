@@ -11,6 +11,10 @@ by the project owner; unanswered ones are listed under "Open" with the interim b
 | B2 | 2: unknown level, gate vs quota | The single "launch or growth" slot holds only items whose `stage_fit` includes launch. Growth-only items stay hidden from unknown users. |
 | B3 | 2: quota in block 2 | Caps only: at most one idea and at most one launch/growth card among the three. |
 | B4 | 1 and 5: paid timing, first click | Only an optional `first_click_item_id` request field is added; the server raises the level from that item's stage (never lowers). No "free step completed" field: block 2 offers two free items plus one relevant paid course, or a third free item when none fits. |
+| B5 | Trial courses | Take the file literally: the 36 courses with `is_paid=False`, `has_free_trial=True` are free courses; one course is paid without a trial. Browse layer 3 is therefore empty. **Provisional**: the owner later asked to verify paid/free/trial semantics against the original database (S1) without assuming the labels are right or wrong. |
+| B6 | Item metadata | First answer: derive from text. **Revised the same day**: use verified source metadata from the original database first; infer only what is genuinely missing, with provenance. Nothing is inferred until the database has been inspected (S1). |
+| B7 | Conflict 6: browse profiles on `POST /api/recommendations` | Return the browse payload. Both payloads carry a `mode` field (`recommendations` or `browse`); layer names stay `layer_1_stories` ... `layer_4_navigation`. |
+| B8 | Committing data | The catalog CSV and derived embeddings are committed. The raw database backup is never committed (`data/raw/` is ignored). |
 
 ## Resolved (technical)
 
@@ -43,9 +47,27 @@ No calibration has been performed. Weights are the initial 3.0 / 1.0 / 1.0.
 
 | # | Topic | Interim behaviour |
 |---|---|---|
-| O1 | Trial courses: 36 courses are `is_paid=False`, `has_free_trial=True`; exactly one course is paid, without a trial. No row is literally "paid with a free lesson". | The file is taken literally: the 36 are free courses ("Начать курс"). Browse layer 3 is therefore empty. |
-| O2 | Item-to-topic/tag/industry relations: supply files, allow text-derived inference, or neither. | Neither: all items are group C, industry boost 0, no ladder, no stories layer. |
-| O3 | Verified base URLs for content, images and previews. | Catalog values are returned unchanged; `preview_url` is null. |
-| O4 | Conflict 6: response of `POST /api/recommendations` for browse profiles. | `409` pointing to `GET /api/browse`. The earlier 5+3 conversion needed tools inside the showcase, which section 13 forbids. |
-| O5 | Whether the catalog and derived embeddings may be committed. | Not committed (`data/*` is ignored); a fresh clone starts in mock mode. |
-| O6 | Conflict 9: ETL ladder coverage validator severity. | The ladder table is not built (depends on O2). |
+| S1 | **Original PostgreSQL `.backup` is not available.** Only its description (`Описание данных.docx`) was supplied; the file itself is not in the repository, the attachments or the sandbox. | Everything below that needs the database is blocked. Place the file at `data/raw/` (ignored by Git). |
+| O3 | Verified base URLs for content, images and previews (question dismissed, not answered). | Catalog values are returned unchanged; `preview_url` is null. |
+| O6 | Conflict 9: ETL ladder coverage validator severity. | The ladder table is not built (depends on S1). |
+
+## Source database (from the data description; not yet inspected)
+
+The description states: PostgreSQL backup, 62 tables, 102,128 records. The CSV is a reduced export.
+
+| Described content | Relation to the CSV |
+|---|---|
+| Articles 855, Courses 37, Documents 247, Webinars 19, Podcasts 8, Glossary 351, Calculators 7 | Row counts per type match the CSV exactly (1,524). Identity of the rows is unverified. |
+| Lessons 508 | Not in the CSV. Course `lessons_count` values sum to 414, not 508; the difference is unexplained. |
+| ArticleEmbedItems 32,475; LessonEmbedItems 2,892 (including full texts of paid lessons); DocumentEmbedItems 274; GlossaryEmbedItems 5,756 | Not in the CSV. `search_text` is title + description (+ target audience for 18 courses, podcast/webinar extras up to 501 characters); it contains no lesson bodies. |
+| CourseUserBindings 10,050; CourseUserLessonBindings 21,489; UserRatings 8,343; UserRatingTagsBindings 7,026 | Not in the CSV. The CSV shows ratings for only 3 calculators, so how `ratings_count` / `bayes_rating` were aggregated from 8,343 ratings must be checked. |
+| Topics, Tags, Industries | Not in the CSV. Source of A/B groups, industry fit, stage annotation, ladder anchor, browse stories. |
+| RecommendedItems 3,996 | Not in the CSV. Candidate source for "related" material in the ladder. |
+| Authors, PodcastExperts and related tables | Not in the CSV. |
+| CourseSubscriptions, CourseTariffBindings, Subscription, SubscriptionTariffs | Not in the CSV. Needed to verify paid/free/trial semantics (B5). |
+
+Audit to run once the backup is available: schema and foreign keys; item-to-topic/tag/industry mappings;
+ratings and their aggregation; user interactions and lesson completion; RecommendedItems; authors;
+course/subscription/tariff relations and the paid/free/trial labels of all 37 courses; identity of CSV rows
+against source rows. Paid lesson bodies (LessonEmbedItems) will not be exported, logged, returned by the API
+or sent to any external service; the backup stays out of Git.

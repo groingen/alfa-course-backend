@@ -28,6 +28,17 @@ env/
 *.rar
 data/*
 !data/.gitkeep
+# Supplied catalog and its derived artifacts are committed by owner decision (DECISIONS.md B8).
+!data/unified_catalog_clean.csv
+!data/embeddings.npy
+!data/embeddings_index.json
+!data/query_embeddings.npy
+!data/query_embeddings_index.json
+!data/derived/
+data/derived/*
+!data/derived/catalog_audit.json
+# The original PostgreSQL backup goes here and never into Git.
+data/raw/
 
 # Tests and coverage
 .pytest_cache/

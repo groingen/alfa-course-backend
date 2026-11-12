@@ -1,9 +1,12 @@
 from time import perf_counter
 
+from typing import Annotated
+
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import Field
 
 from app.core.telemetry import record_recommendations
-from app.models.schemas import RecommendationsResponse, UserProfile
+from app.models.schemas import BrowseResponse, RecommendationsResponse, UserProfile
 from app.services.base_engine import ProfileError
 from app.services.ranking import build_user_query
 
@@ -17,15 +20,14 @@ def is_browse(profile: UserProfile) -> bool:
         not build_user_query(profile.need, profile.cluster, profile.industry)
 
 
-@router.post("/recommendations", response_model=RecommendationsResponse,
-             responses={409: {"description": "Browse profile: use GET /api/browse"},
-                        422: {"description": "Invalid profile"}})
+@router.post("/recommendations",
+             response_model=Annotated[RecommendationsResponse | BrowseResponse, Field(discriminator="mode")])
 def recommendations(profile: UserProfile, request: Request):
     started = perf_counter()
     loaded = request.app.state.loaded
     if is_browse(profile):
-        # Browse has no blocks, ladder or Stage 2; the layered showcase lives at GET /api/browse.
-        raise HTTPException(status_code=409, detail={"mode": "browse", "use": "GET /api/browse"})
+        # Browse has no blocks, ladder or Stage 2: the same payload as GET /api/browse, mode="browse".
+        return BrowseResponse.model_validate(loaded.engine.get_browse())
     try:
         result = RecommendationsResponse.model_validate(loaded.engine.get_recommendations(profile))
     except ProfileError as exc:

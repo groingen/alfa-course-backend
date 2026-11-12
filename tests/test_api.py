@@ -29,6 +29,7 @@ def test_recommendation_contract(client, need, level):
     assert sum(card["is_paid"] for card in data["block_2"]) == 1
     assert all("horeca" in card["why_recommended"] and card["next_step"] for card in data["block_1"])
     assert need == "learn" or data["block_1"][0]["is_paid"] is False
+    assert data["mode"] == "recommendations"
     assert data["telemetry"]["mode"] == "mock" and data["telemetry"]["latency_ms"] >= 0
     again = client.post("/api/recommendations", json=payload).json()
     assert data["block_1"] == again["block_1"]
@@ -37,7 +38,8 @@ def test_recommendation_contract(client, need, level):
 def test_cold_start_and_browse(client):
     for profile in ({"is_skipped": True}, {}, {"need": "browse"}, {"need": "route", "is_skipped": True}):
         response = client.post("/api/recommendations", json=profile)
-        assert response.status_code == 409 and response.json()["detail"]["use"] == "GET /api/browse"
+        assert response.status_code == 200 and response.json() == client.get("/api/browse").json()
+        assert response.json()["mode"] == "browse" and "block_1" not in response.json()
     browse = client.get("/api/browse").json()
     assert len(browse["layer_4_navigation"]) == 8
     assert [card["item_type"] for card in browse["layer_2_showcase"][:3]] == ["article", "podcast", "webinar"]

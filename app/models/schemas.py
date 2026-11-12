@@ -59,6 +59,7 @@ class ContentCard(Contract):
 
 
 class RecommendationsResponse(Contract):
+    mode: Literal["recommendations"] = "recommendations"
     block_1: list[ContentCard] = Field(min_length=5, max_length=5)
     block_2: list[ContentCard] = Field(min_length=3, max_length=3)
     telemetry: dict[str, Any]
@@ -87,6 +88,7 @@ class Story(Contract):
 
 
 class BrowseResponse(Contract):
+    mode: Literal["browse"] = "browse"
     layer_1_stories: list[Story] = Field(max_length=3, description="Empty when hidden")
     layer_2_showcase: list[ContentCard] = Field(max_length=10, description="Empty when fewer than four are available")
     layer_3_courses: list[ContentCard] = Field(max_length=3, description="Empty when fewer than two courses have previews")
