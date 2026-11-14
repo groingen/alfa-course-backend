@@ -1,5 +1,5 @@
 export type Profile = {need?: string; cluster?: string; industry?: string; is_skipped?: boolean; first_click_item_id?:string; free_step_item_id?:string; user_level?:string}
-export type Card = {item_id:string; item_type:string; title:string; description:string; free:string; url:string|null; image_url:string|null; why_recommended?:string; next_step?:string; badge?:string; stage_fit?:string[]}
+export type Card = {item_id:string; item_type:string; title:string; description:string; free:string; url:string|null; image_url:string|null; duration?:string|null; why_recommended?:string; next_step?:string; badge?:string; stage_fit?:string[]}
 export type Result = {mode:string; engine:string; block_1?:Card[]; block_2?:Card[]; stories?:Card[]; showcase?:Card[]; courses?:Card[]; baseline:Card[]; telemetry?:{inference_time_ms:number; profile_resolved?:{user_level?:string}}}
 export const kinds:Record<string,string>={article:'Статья',course:'Курс',document:'Документ',webinar:'Вебинар',podcast:'Подкаст',glossary:'Словарь',calculator:'Калькулятор'}
 export const needs:Record<string,string>={route:'Понять, с чего начать',quick_answer:'Найти быстрый ответ',tool:'Получить готовый инструмент',learn:'Разобраться системно'}
