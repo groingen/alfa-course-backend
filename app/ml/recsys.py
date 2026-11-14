@@ -326,6 +326,17 @@ class RecommendationEngine:
             self._ladder_by_course = {}
         self.baseline_engine = BaselineEngine(catalog_path=catalog_path)
 
+        self.source_metadata = None
+        source_path = os.path.join(data_dir, 'source_metadata.json')
+        if os.path.isfile(source_path):
+            with open(source_path, encoding='utf-8') as stream:
+                metadata = json.load(stream)
+            ids = self.catalog['item_id'].astype(str).tolist()
+            digest = hashlib.sha256('\n'.join(ids).encode()).hexdigest()
+            if metadata['catalog_item_id_sha256'] != digest or set(metadata['items']) != set(ids):
+                raise ValueError('Source metadata does not match catalog item IDs')
+            self.source_metadata = metadata['items']
+
         # Предрасчёт индексных массивов для исключения построчных циклов при инференсе
         self._precompute_lookup_tables()
 
@@ -387,6 +398,25 @@ class RecommendationEngine:
         self._industry_boosts: Dict[Optional[str], np.ndarray] = {
             None: np.zeros(n_items, dtype=np.float32)
         }
+        if self.source_metadata is not None:
+            for ind, adjacent in ADJACENT_INDUSTRIES.items():
+                fits, boosts = [], []
+                for item_id in self.catalog['item_id']:
+                    labels = {label.replace('HoReСa', 'HoReCa') for label in
+                              self.source_metadata[item_id]['industry_labels']}
+                    sectors = labels & (set(ADJACENT_INDUSTRIES) | {'B2G'})
+                    fit, boost = ('unknown', 0.0)
+                    if ind in sectors:
+                        fit, boost = ('specific', 1.0)
+                    elif sectors & adjacent:
+                        fit, boost = ('adjacent', 0.5)
+                    elif sectors:
+                        fit = 'agnostic'
+                    fits.append(fit)
+                    boosts.append(boost)
+                self._industry_fits[ind] = np.array(fits, dtype=object)
+                self._industry_boosts[ind] = np.array(boosts, dtype=np.float32)
+            return
         for ind in ADJACENT_INDUSTRIES.keys():
             spec_kws = INDUSTRY_KEYWORDS.get(ind, {ind.lower()})
             adj_kws_list = [

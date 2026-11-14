@@ -28,8 +28,11 @@ class PackageEngine(BaseRecommendationEngine):
         self.raw = RecommendationEngine(data_dir=str(settings.data_dir), load_transformer=settings.load_transformer)
         self.lock = Lock()
         self.degraded = ["preview_urls_missing: no verified free-lesson links",
-                         "industry_fit_is_keyword_inferred: not verified source industry labels",
                          "ratings_sparse: independent recommendation-quality evaluation still needed"]
+        if self.raw.source_metadata is None:
+            self.degraded.append("industry_fit_is_keyword_inferred: no source metadata overlay")
+        else:
+            self.degraded.append("source_industry_labels_sparse: unlabelled materials have unknown fit")
         if not self.raw.model:
             self.degraded.append("lexical_fallback: semantic model is unavailable or disabled")
 
@@ -56,6 +59,7 @@ class PackageEngine(BaseRecommendationEngine):
         kind = card["item_type"]
         status = card.get("free", "free")
         stages = card.get("stage_fit", [])
+        source = (self.raw.source_metadata or {}).get(card['item_id'], {})
         return ContentCard(item_id=card["item_id"], item_type=kind, title=clean(card["title"]),
                            description=clean(card.get("description"))[:400] or clean(card["title"]),
                            is_paid=status != "free", free=status, has_free_trial=card.get("has_free_trial", False),
@@ -65,6 +69,7 @@ class PackageEngine(BaseRecommendationEngine):
                            count_ratings=card.get("ratings_count"), bayesian_rating=card.get("bayes_rating"),
                            why_recommended=clean(card.get("why_recommended")) or "Материал из каталога Альфа-Курса.",
                            next_step=card.get("next_step") or "Открыть материал",
+                           duration=source.get('duration'),
                            url=self._url(card.get("url"), kind), image_url=self._url(card.get("image_url"), kind, True),
                            preview_url=None)
 
@@ -105,7 +110,8 @@ class PackageEngine(BaseRecommendationEngine):
         for raw in result["stories"]:
             c = self._card(raw)
             stories.append(Story(item_id=c.item_id, title=c.title, description=c.description,
-                                 next_step=c.next_step, url=c.url, item_type=c.item_type, image_url=c.image_url))
+                                 next_step=c.next_step, url=c.url, item_type=c.item_type, image_url=c.image_url,
+                                 duration=c.duration))
         return BrowseResponse(layer_1_stories=stories, layer_2_showcase=[self._card(c) for c in result["showcase"]],
                               layer_3_courses=[self._card(c) for c in result["courses"]],
                               layer_4_navigation=[{"marketing": "marketing_sales", "operations": "processes"}.get(

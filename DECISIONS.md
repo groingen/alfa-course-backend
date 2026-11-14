@@ -1,5 +1,9 @@
 # Decisions
 
+## Verified database metadata — 2026-11-15
+
+Original backup is now available locally and audited without executing SQL. This supersedes earlier "backup missing" notes below. A whitelisted `source_metadata.json` supplies source durations and industry labels. Industry ranking now uses verified relations, with unknown fit for missing labels; no keyword fallback is used when this overlay is loaded. Catalog text/embeddings, access classification and stage_fit remain unchanged. Experience labels exist sparsely and were not silently converted into a new gate. Full findings: `docs/database-audit.md`.
+
 ## Integration update — 2026-11-15
 
 The sections below preserve PR #1 history. Current status is in README.md and REQUIREMENTS.md.

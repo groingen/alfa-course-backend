@@ -91,6 +91,7 @@ class Story(Contract):
     item_type: ItemType = "article"
     free: Literal["free"] = "free"
     image_url: str | None = None
+    duration: Text | None = None
 
 
 class BrowseResponse(Contract):
