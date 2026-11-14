@@ -443,6 +443,16 @@
             ],
             "title": "Preview Url",
             "description": "Verified preview destination; null when none is known"
+          },
+          "free": {
+            "type": "string",
+            "enum": [
+              "free",
+              "paid",
+              "by subscription"
+            ],
+            "title": "Free",
+            "default": "free"
           }
         },
         "additionalProperties": false,
@@ -482,7 +492,8 @@
             "type": "string",
             "enum": [
               "mock",
-              "ml_production"
+              "ml_production",
+              "lexical"
             ],
             "title": "Engine Mode"
           },
@@ -535,8 +546,8 @@
             },
             "type": "array",
             "maxItems": 5,
-            "minItems": 5,
-            "title": "Block 1"
+            "title": "Block 1",
+            "description": "Up to five real materials; may shrink after exclusions"
           },
           "block_2": {
             "items": {
@@ -544,7 +555,6 @@
             },
             "type": "array",
             "maxItems": 3,
-            "minItems": 3,
             "title": "Block 2"
           },
           "telemetry": {
@@ -615,6 +625,37 @@
               }
             ],
             "title": "Preview Url"
+          },
+          "item_type": {
+            "type": "string",
+            "enum": [
+              "article",
+              "document",
+              "course",
+              "webinar",
+              "podcast",
+              "calculator",
+              "glossary"
+            ],
+            "title": "Item Type",
+            "default": "article"
+          },
+          "free": {
+            "type": "string",
+            "const": "free",
+            "title": "Free",
+            "default": "free"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
           }
         },
         "additionalProperties": false,
@@ -729,6 +770,32 @@
             "title": "Is Skipped",
             "description": "Onboarding skipped entirely: browse mode",
             "default": false
+          },
+          "excluded_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Excluded Ids"
+          },
+          "free_step_item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Step Item Id",
+            "description": "Opened free material in this session; checked against catalog"
           }
         },
         "additionalProperties": false,

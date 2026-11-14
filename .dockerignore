@@ -8,3 +8,6 @@ data
 tests
 graphify-out
 requirements-dev.*
+frontend
+model-cache
+private-data

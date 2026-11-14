@@ -27,11 +27,16 @@ def recommendations(profile: UserProfile, request: Request):
     loaded = request.app.state.loaded
     if is_browse(profile):
         # Browse has no blocks, ladder or Stage 2: the same payload as GET /api/browse, mode="browse".
-        return BrowseResponse.model_validate(loaded.engine.get_browse())
+        result = BrowseResponse.model_validate(loaded.engine.get_browse())
+        if profile.excluded_ids:
+            excluded = set(profile.excluded_ids)
+            for field in ("layer_1_stories", "layer_2_showcase", "layer_3_courses"):
+                setattr(result, field, [card for card in getattr(result, field) if card.item_id not in excluded])
+        return result
     try:
         result = RecommendationsResponse.model_validate(loaded.engine.get_recommendations(profile))
     except ProfileError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    if profile.need != "learn" and result.block_1[0].is_paid:
+    if profile.need != "learn" and result.block_1 and result.block_1[0].is_paid:
         raise ValueError("First recommendation must be free for this need")
     return record_recommendations(result, loaded.mode, started)

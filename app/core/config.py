@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     data_dir: Path = Path("data")
     require_ml: bool = False
+    load_transformer: bool = True
+    content_base_url: str = "https://kurs.alfabank.ru"
+    image_base_url: str | None = None
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:5173"]
     cors_allow_credentials: bool = True
 

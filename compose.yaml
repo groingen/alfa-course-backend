@@ -1,15 +1,28 @@
 services:
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - alfa_network
   backend:
     build: .
     ports:
-      - "${PORT:-8000}:8000"
+      - "127.0.0.1:${PORT:-8000}:8000"
     env_file:
       - path: .env
         required: false
     environment:
       DATA_DIR: /app/data
+      HF_HOME: /app/model-cache
+      REQUIRE_ML: ${REQUIRE_ML:-true}
+      LOAD_TRANSFORMER: ${LOAD_TRANSFORMER:-true}
     volumes:
       - ./data:/app/data:ro
+      - model-cache:/app/model-cache
     networks:
       - alfa_network
     healthcheck:
@@ -17,9 +30,11 @@ services:
       interval: 15s
       timeout: 5s
       retries: 3
-      start_period: 15s
+      start_period: 180s
     restart: unless-stopped
 
 networks:
   alfa_network:
     name: alfa_network
+volumes:
+  model-cache:

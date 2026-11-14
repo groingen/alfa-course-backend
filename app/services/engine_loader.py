@@ -32,6 +32,15 @@ def _catalog_items(settings: Settings) -> int:
 
 
 def get_engine(settings: Settings) -> LoadedEngine:
+    if (settings.data_dir / "embeddings.meta.json").is_file():
+        from app.services.package_engine import PackageEngine
+        engine = PackageEngine(settings)
+        semantic = engine.raw.model is not None
+        if settings.require_ml and not semantic:
+            raise RuntimeError("REQUIRE_ML=true but the semantic model is unavailable")
+        return LoadedEngine(engine=engine, mode="ml_production" if semantic else "lexical",
+                            data_loaded=True, catalog_loaded=True, catalog_items=len(engine.raw.catalog),
+                            degraded=engine.degraded)
     catalog_items = _catalog_items(settings)
     missing = [name for name in ML_ASSETS if not (settings.data_dir / name).is_file()]
     try:

@@ -14,7 +14,7 @@ Industry = Literal["retail", "ecom", "marketplace", "wholesale", "services", "b2
 Level = Literal["idea", "launch", "growth", "unknown"]
 # The seven types present in the supplied catalog; it has no template or lesson items.
 ItemType = Literal["article", "document", "course", "webinar", "podcast", "calculator", "glossary"]
-EngineMode = Literal["mock", "ml_production"]
+EngineMode = Literal["mock", "ml_production", "lexical"]
 
 
 class Contract(BaseModel):
@@ -29,6 +29,8 @@ class UserProfile(Contract):
     first_click_item_id: Text | None = Field(
         None, description="item_id of the first clicked card; raises the level, never lowers it")
     is_skipped: bool = Field(False, description="Onboarding skipped entirely: browse mode")
+    excluded_ids: list[Text] = Field(default_factory=list, max_length=200)
+    free_step_item_id: Text | None = Field(None, description="Opened free material in this session; checked against catalog")
 
 
 class BaselineRequest(Contract):
@@ -56,12 +58,13 @@ class ContentCard(Contract):
     url: str | None = Field(None, description="Catalog `url` value, unchanged")
     image_url: str | None = Field(None, description="Catalog `image_url` value, unchanged")
     preview_url: HttpUrl | None = Field(None, description="Verified preview destination; null when none is known")
+    free: Literal["free", "paid", "by subscription"] = "free"
 
 
 class RecommendationsResponse(Contract):
     mode: Literal["recommendations"] = "recommendations"
-    block_1: list[ContentCard] = Field(min_length=5, max_length=5)
-    block_2: list[ContentCard] = Field(min_length=3, max_length=3)
+    block_1: list[ContentCard] = Field(max_length=5, description="Up to five real materials; may shrink after exclusions")
+    block_2: list[ContentCard] = Field(max_length=3)
     telemetry: dict[str, Any]
 
     @model_validator(mode="after")
@@ -73,7 +76,7 @@ class RecommendationsResponse(Contract):
             raise ValueError("Paid content without a preview is allowed in block 2 only")
         if any(card.is_paid for card in self.block_2[:2]):
             raise ValueError("Block 2 offers at most one paid card, after the free slots")
-        if self.block_2[2].is_paid and self.block_2[2].item_type != "course":
+        if len(self.block_2) == 3 and self.block_2[2].is_paid and self.block_2[2].item_type != "course":
             raise ValueError("Block 2 paid card must be a course")
         return self
 
@@ -85,6 +88,9 @@ class Story(Contract):
     next_step: Text = "Прочитать историю"
     url: str | None = None
     preview_url: HttpUrl | None = None
+    item_type: ItemType = "article"
+    free: Literal["free"] = "free"
+    image_url: str | None = None
 
 
 class BrowseResponse(Contract):

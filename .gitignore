@@ -31,6 +31,8 @@ data/*
 # Supplied catalog and its derived artifacts are committed by owner decision (DECISIONS.md B8).
 !data/unified_catalog_clean.csv
 !data/embeddings.npy
+!data/embeddings.meta.json
+!data/ladder_candidates.csv
 !data/embeddings_index.json
 !data/query_embeddings.npy
 !data/query_embeddings_index.json
@@ -56,3 +58,9 @@ Thumbs.db
 
 # Generated architecture graph and local extraction cache
 graphify-out/
+# Unified frontend build and local ML caches
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+model-cache/
+private-data/

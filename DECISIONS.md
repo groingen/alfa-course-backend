@@ -1,5 +1,18 @@
 # Decisions
 
+## Integration update — 2026-11-15
+
+The sections below preserve PR #1 history. Current status is in README.md and REQUIREMENTS.md.
+
+- Integrated frontend commit `69ec4dc766fd30d7d5366cb0329e87e7aca848f6` and the updated ML archive. New CSV replaces the reduced export; themes/tags and ladder links are available. Raw database backup remains unavailable.
+- API preserves canonical backend codes and `mode=recommendations|browse`. Blocks contain up to 5+3 real items; exclusions never cause synthetic fillers.
+- Updated ML is the production engine. Compose uses `REQUIRE_ML=true`. Explicit lexical fallback uses real data and is distinguishable from semantic ML and mock.
+- B4 is superseded by the updated ML handoff: opening a free material enables a thematic paid next step. API checks the ID and access, without claiming verified completion or purchase.
+- Existing strict block-1 rule remains: no paid-without-preview cards, including `learn`. This differs intentionally from the ML package's permissive `learn` branch.
+- Preview links are never fabricated. Page URLs use the original frontend's route map; image host is configurable and unconfirmed. Local frontend recommendation code and substitute covers are removed.
+- Query encoder is pinned to rubert-tiny2 revision `e8ed3b0c8bbf4fb6984c3de043bf7d2f4e5969ae`. Supplied vector metadata verifies catalog IDs/text but lacks the original model revision; exact provenance needs confirmation from the ML author.
+- Weights remain 3/1/1. Industry matching is keyword-inferred; health reports this limitation.
+
 Routine technical inconsistencies are resolved here. Conflicting business rules are decided only
 by the project owner; unanswered ones are listed under "Open" with the interim behaviour.
 

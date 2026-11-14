@@ -114,7 +114,7 @@ def test_ml_invalid_results_are_not_mocked(client):
     class BrokenEngine(MockEngine):
         def get_recommendations(self, profile):
             result = super().get_recommendations(profile)
-            return {**result.model_dump(), "block_1": []}
+            return {**result.model_dump(), "block_1": [*result.block_1, result.block_1[0]]}
 
     from dataclasses import replace
 
