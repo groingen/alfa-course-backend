@@ -5,6 +5,10 @@ from time import perf_counter
 from app.models.schemas import RecommendationsResponse
 
 logger = logging.getLogger("alfa.telemetry")
+# Decision flags only; the answers themselves (need, cluster, industry) are never logged.
+FLAGS = ("user_level", "level_source", "unknown_quota_applied", "quota_forced", "quota_reduced",
+         "block_2_quota_forced", "block_2_quota_reduced", "no_free_first", "paid_first_swapped",
+         "paid_slot", "candidate_source", "calibration_decision_id")
 
 
 def record_recommendations(result: RecommendationsResponse, mode: str, started: float) -> RecommendationsResponse:
@@ -22,7 +26,8 @@ def record_recommendations(result: RecommendationsResponse, mode: str, started: 
             safe_components["weights"] = {key: value for key, value in weights.items()
                                            if key in {"sem", "bayes", "industry"}
                                            and type(value) in {int, float}}
+    flags = {key: telemetry[key] for key in FLAGS if type(telemetry.get(key)) in {bool, str}}
     logger.info(json.dumps({"event": "recommendations", "mode": mode,
-                            "latency_ms": telemetry["latency_ms"],
+                            "latency_ms": telemetry["latency_ms"], **flags,
                             "stage2_top1_components": safe_components}, allow_nan=False))
     return result

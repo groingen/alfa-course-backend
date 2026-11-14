@@ -28,6 +28,19 @@ env/
 *.rar
 data/*
 !data/.gitkeep
+# Supplied catalog and its derived artifacts are committed by owner decision (DECISIONS.md B8).
+!data/unified_catalog_clean.csv
+!data/embeddings.npy
+!data/embeddings.meta.json
+!data/ladder_candidates.csv
+!data/embeddings_index.json
+!data/query_embeddings.npy
+!data/query_embeddings_index.json
+!data/derived/
+data/derived/*
+!data/derived/catalog_audit.json
+# The original PostgreSQL backup goes here and never into Git.
+data/raw/
 
 # Tests and coverage
 .pytest_cache/
@@ -45,3 +58,9 @@ Thumbs.db
 
 # Generated architecture graph and local extraction cache
 graphify-out/
+# Unified frontend build and local ML caches
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+model-cache/
+private-data/

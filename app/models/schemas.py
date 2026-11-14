@@ -4,9 +4,17 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
 
 Text = Annotated[str, Field(min_length=1, max_length=200, pattern=r"\S")]
-Need = Literal["route", "quick_answer", "tool", "learn", "unspecified"]
+LongText = Annotated[str, Field(min_length=1, max_length=4000, pattern=r"\S")]
+Need = Literal["route", "quick_answer", "tool", "learn", "unspecified", "browse"]
+Cluster = Literal["launch_start", "taxes_law", "money", "marketing_sales", "marketplaces", "team",
+                  "processes", "strategy", "unknown"]
+Industry = Literal["retail", "ecom", "marketplace", "wholesale", "services", "b2b", "horeca",
+                   "finance_insurance", "accounting", "manufacturing", "construction_real_estate",
+                   "transport_logistics"]
+Level = Literal["idea", "launch", "growth", "unknown"]
+# The seven types present in the supplied catalog; it has no template or lesson items.
 ItemType = Literal["article", "document", "course", "webinar", "podcast", "calculator", "glossary"]
-EngineMode = Literal["mock", "ml_production"]
+EngineMode = Literal["mock", "ml_production", "lexical"]
 
 
 class Contract(BaseModel):
@@ -14,12 +22,15 @@ class Contract(BaseModel):
 
 
 class UserProfile(Contract):
-    need: Need | None = None
-    cluster: Text | None = None
-    # shortcut: canonical industries were not supplied; tighten when ML vocabulary arrives.
-    industry: Text | None = None
-    user_level: Literal["idea", "launch", "growth", "unknown"] = "unknown"
-    is_skipped: bool = False
+    need: Need | None = Field(None, description="Q1 answer; null when skipped")
+    cluster: Cluster | None = Field(None, description="Q2 answer; 'unknown' for 'Other or not sure', null when skipped")
+    industry: Industry | None = Field(None, description="Q3 answer; null when skipped")
+    user_level: Level = Field("unknown", description="Level already known to the client; the server only raises it")
+    first_click_item_id: Text | None = Field(
+        None, description="item_id of the first clicked card; raises the level, never lowers it")
+    is_skipped: bool = Field(False, description="Onboarding skipped entirely: browse mode")
+    excluded_ids: list[Text] = Field(default_factory=list, max_length=200)
+    free_step_item_id: Text | None = Field(None, description="Opened free material in this session; checked against catalog")
 
 
 class BaselineRequest(Contract):
@@ -30,64 +41,84 @@ class BaselineRequest(Contract):
 class ContentCard(Contract):
     item_id: Text
     item_type: ItemType
-    title: Text
-    description: Annotated[str, Field(min_length=1, max_length=2000, pattern=r"\S")]
+    title: Annotated[str, Field(min_length=1, max_length=500, pattern=r"\S")]
+    description: LongText
     is_paid: bool = False
     has_free_trial: bool = False
-    duration: Text | None = None
+    free_preview_type: Text | None = Field(None, description="Preview type from the catalog; not a link")
+    label: Text | None = Field(None, description="Paid-content label; null for free content")
+    duration: Text | None = Field(None, description="Not present in the supplied catalog")
     lessons_count: int | None = Field(None, ge=1)
-    why_recommended: Annotated[str, Field(min_length=1, max_length=2000, pattern=r"\S")]
-    next_step: Text
-    preview_url: HttpUrl | None = None
+    stage_fit: list[Literal["idea", "launch", "growth"]] = Field(default_factory=list)
+    count_ratings: int | None = Field(None, ge=0)
+    bayesian_rating: float | None = Field(None, ge=0, le=1)
+    why_recommended: LongText
+    next_step: Text = Field(description="Text of the single primary button")
+    secondary_action: Text | None = Field(None, description="Text of the optional secondary link")
+    url: str | None = Field(None, description="Catalog `url` value, unchanged")
+    image_url: str | None = Field(None, description="Catalog `image_url` value, unchanged")
+    preview_url: HttpUrl | None = Field(None, description="Verified preview destination; null when none is known")
+    free: Literal["free", "paid", "by subscription"] = "free"
 
 
 class RecommendationsResponse(Contract):
-    block_1: list[ContentCard] = Field(min_length=5, max_length=5)
-    block_2: list[ContentCard] = Field(min_length=3, max_length=3)
+    mode: Literal["recommendations"] = "recommendations"
+    block_1: list[ContentCard] = Field(max_length=5, description="Up to five real materials; may shrink after exclusions")
+    block_2: list[ContentCard] = Field(max_length=3)
     telemetry: dict[str, Any]
 
     @model_validator(mode="after")
-    def ladder_rules(self):
+    def block_rules(self):
         cards = self.block_1 + self.block_2
         if len({card.item_id for card in cards}) != len(cards):
-            raise ValueError("Recommendation cards must be unique")
-        free = [card for card in self.block_2 if not card.is_paid]
-        paid = [card for card in self.block_2 if card.is_paid]
-        if len(free) != 2 or len(paid) != 1:
-            raise ValueError("Block 2 requires two free tools and one paid course")
-        if any(card.item_type not in {"document", "calculator", "glossary"} for card in free):
-            raise ValueError("Block 2 free cards must be practical tools")
-        if paid[0].item_type != "course":
+            raise ValueError("Recommendation cards must be unique across blocks")
+        if any(card.is_paid and not card.has_free_trial for card in self.block_1):
+            raise ValueError("Paid content without a preview is allowed in block 2 only")
+        if any(card.is_paid for card in self.block_2[:2]):
+            raise ValueError("Block 2 offers at most one paid card, after the free slots")
+        if len(self.block_2) == 3 and self.block_2[2].is_paid and self.block_2[2].item_type != "course":
             raise ValueError("Block 2 paid card must be a course")
-        if paid[0].next_step not in {"Попробовать бесплатный урок", "Перейти к описанию курса"}:
-            raise ValueError("Paid course requires a permitted next step")
-        if paid[0].next_step == "Попробовать бесплатный урок" and not paid[0].has_free_trial:
-            raise ValueError("Free lesson requires an available trial")
         return self
 
 
 class Story(Contract):
     item_id: Text
-    title: Text
-    description: Annotated[str, Field(min_length=1, max_length=2000)]
+    title: Annotated[str, Field(min_length=1, max_length=500)]
+    description: Annotated[str, Field(min_length=1, max_length=4000)]
+    next_step: Text = "Прочитать историю"
+    url: str | None = None
     preview_url: HttpUrl | None = None
+    item_type: ItemType = "article"
+    free: Literal["free"] = "free"
+    image_url: str | None = None
 
 
 class BrowseResponse(Contract):
-    layer_1_stories: list[Story] = Field(min_length=1)
-    layer_2_showcase: list[ContentCard] = Field(min_length=5)
-    layer_3_courses: list[ContentCard] = Field(min_length=1)
+    mode: Literal["browse"] = "browse"
+    layer_1_stories: list[Story] = Field(max_length=3, description="Empty when hidden")
+    layer_2_showcase: list[ContentCard] = Field(max_length=10, description="Empty when fewer than four are available")
+    layer_3_courses: list[ContentCard] = Field(max_length=3, description="Empty when fewer than two courses have previews")
     layer_4_navigation: list[Text] = Field(min_length=8, max_length=8)
+    telemetry: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")
-    def trial_courses(self):
+    def browse_rules(self):
+        if any(card.is_paid or card.item_type not in {"article", "podcast", "webinar"}
+               for card in self.layer_2_showcase):
+            raise ValueError("Showcase holds free articles, podcasts and webinars only")
         if any(not (card.item_type == "course" and card.is_paid and card.has_free_trial)
                for card in self.layer_3_courses):
             raise ValueError("Browse courses must be paid courses with free trials")
+        ids = [c.item_id for c in self.layer_1_stories] + [c.item_id for c in self.layer_2_showcase]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Stories and showcase must not repeat items")
         return self
 
 
 class HealthResponse(Contract):
     status: Literal["healthy"] = "healthy"
     engine_mode: EngineMode
-    data_loaded: bool
+    data_loaded: bool = Field(description="Catalog and embeddings are loaded by the serving engine")
+    catalog_loaded: bool = Field(description="The real catalog file is present and valid")
+    catalog_items: int = Field(ge=0)
+    degraded: list[str] = Field(description="Reasons why responses are not full-specification recommendations")

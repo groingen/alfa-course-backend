@@ -7,17 +7,19 @@ from app.services.base_engine import BaseRecommendationEngine
 # Synthetic demo content, never an export of the case dataset. No fabricated external URLs.
 TOPICS = {
     "launch_start": ("Запуск бизнеса", "первые шаги и проверка идеи"),
-    "finance_taxes": ("Финансы и налоги", "учёт расходов и планирование бюджета"),
+    "taxes_law": ("Налоги и право", "подготовка документов и расчёт налогов"),
+    "money": ("Деньги и финансы", "учёт расходов и планирование бюджета"),
     "marketing_sales": ("Маркетинг и продажи", "привлечение клиентов и первые продажи"),
-    "team_hr": ("Команда", "найм и распределение задач"),
-    "legal": ("Правовые вопросы", "подготовка документов бизнеса"),
-    "operations": ("Рабочие процессы", "организация ежедневной работы"),
+    "marketplaces": ("Маркетплейсы", "выход на площадку и ассортимент"),
+    "team": ("Команда", "найм и распределение задач"),
+    "processes": ("Рабочие процессы", "организация ежедневной работы"),
     "strategy": ("Развитие бизнеса", "выбор следующей цели"),
-    "digital": ("Цифровые инструменты", "автоматизация повседневных задач"),
 }
 
 
 class MockEngine(BaseRecommendationEngine):
+    """Deterministic synthetic engine for development without the catalog or embeddings."""
+
     def _cards(self, profile: UserProfile) -> list[ContentCard]:
         topic = profile.cluster if profile.cluster in TOPICS else "launch_start"
         name, benefit = TOPICS[topic]
@@ -25,23 +27,25 @@ class MockEngine(BaseRecommendationEngine):
         industry = f" в сфере {profile.industry}" if profile.industry else ""
         reason = f"Для стадии {level}{industry}: поможет разобраться в теме «{name}»."
         formats = [
-            ("article", "С чего начать", "Изучить статью и выбрать первое действие", False),
-            ("podcast", "Опыт предпринимателя", "Послушать выпуск и записать одну идею", False),
-            ("webinar", "Разбор практического примера", "Посмотреть разбор", False),
-            ("glossary", "Основные понятия", "Изучить пять основных терминов", False),
-            ("article", "Ошибки на старте", "Проверить свой план по списку ошибок", False),
-            ("document", "Рабочий чек-лист", "Скачать готовый шаблон", False),
-            ("calculator", "Калькулятор планирования", "Рассчитать пример для своего бизнеса", False),
+            ("article", "С чего начать", "Прочитать и применить", False),
+            ("podcast", "Опыт предпринимателя", "Послушать выпуск", False),
+            ("webinar", "Разбор практического примера", "Смотреть запись", False),
+            ("glossary", "Основные понятия", "Посмотреть определение", False),
+            ("article", "Ошибки на старте", "Прочитать и применить", False),
+            ("document", "Рабочий чек-лист", "Открыть чек-лист", False),
+            ("calculator", "Калькулятор планирования", "Ввести свои данные", False),
             ("course", "От основ к практике", "Попробовать бесплатный урок", True),
             ("course", "Системное развитие", "Попробовать бесплатный урок", True),
         ]
         return [ContentCard(
             item_id=f"demo-{topic}-{i}", item_type=kind,
             title=f"{name}: {title}", description=f"Демонстрационный материал: {benefit}.",
-            is_paid=paid, has_free_trial=paid,
+            is_paid=paid, has_free_trial=paid, free_preview_type="lesson" if paid else None,
+            label="Следующий шаг" if paid else None,
             duration="3 часа" if paid else "15 минут",
             lessons_count=6 if paid else None,
-            why_recommended=reason, next_step=step, preview_url=None,
+            why_recommended=reason, next_step=step, secondary_action="О курсе" if paid else None,
+            preview_url=None,
         ) for i, (kind, title, step, paid) in enumerate(formats, 1)]
 
     def get_recommendations(self, profile: UserProfile) -> RecommendationsResponse:
@@ -72,9 +76,13 @@ class MockEngine(BaseRecommendationEngine):
 
     def get_browse(self) -> BrowseResponse:
         cards = self._cards(UserProfile())
+        more = self._cards(UserProfile(cluster="money"))
+        showcase = [card for card in cards + more if card.item_type in {"article", "podcast", "webinar"}]
         return BrowseResponse(
             layer_1_stories=[Story(item_id="demo-story-1", title="Как проверить идею небольшого бизнеса",
                                    description="Вымышленная демонстрационная история: от идеи до первого клиента.")],
-            layer_2_showcase=cards[:7], layer_3_courses=cards[7:9],
+            layer_2_showcase=showcase,
+            layer_3_courses=[card.model_copy(update={"label": "Платный, с бесплатным уроком"}) for card in cards[7:9]],
             layer_4_navigation=list(TOPICS),
+            telemetry={"mode": "mock", "synthetic": True},
         )

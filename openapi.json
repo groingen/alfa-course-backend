@@ -28,7 +28,22 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RecommendationsResponse"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RecommendationsResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BrowseResponse"
+                    }
+                  ],
+                  "title": "Response Recommendations Api Recommendations Post",
+                  "discriminator": {
+                    "propertyName": "mode",
+                    "mapping": {
+                      "recommendations": "#/components/schemas/RecommendationsResponse",
+                      "browse": "#/components/schemas/BrowseResponse"
+                    }
+                  }
                 }
               }
             }
@@ -159,29 +174,38 @@
       },
       "BrowseResponse": {
         "properties": {
+          "mode": {
+            "type": "string",
+            "const": "browse",
+            "title": "Mode",
+            "default": "browse"
+          },
           "layer_1_stories": {
             "items": {
               "$ref": "#/components/schemas/Story"
             },
             "type": "array",
-            "minItems": 1,
-            "title": "Layer 1 Stories"
+            "maxItems": 3,
+            "title": "Layer 1 Stories",
+            "description": "Empty when hidden"
           },
           "layer_2_showcase": {
             "items": {
               "$ref": "#/components/schemas/ContentCard"
             },
             "type": "array",
-            "minItems": 5,
-            "title": "Layer 2 Showcase"
+            "maxItems": 10,
+            "title": "Layer 2 Showcase",
+            "description": "Empty when fewer than four are available"
           },
           "layer_3_courses": {
             "items": {
               "$ref": "#/components/schemas/ContentCard"
             },
             "type": "array",
-            "minItems": 1,
-            "title": "Layer 3 Courses"
+            "maxItems": 3,
+            "title": "Layer 3 Courses",
+            "description": "Empty when fewer than two courses have previews"
           },
           "layer_4_navigation": {
             "items": {
@@ -194,6 +218,11 @@
             "maxItems": 8,
             "minItems": 8,
             "title": "Layer 4 Navigation"
+          },
+          "telemetry": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Telemetry"
           }
         },
         "additionalProperties": false,
@@ -230,14 +259,14 @@
           },
           "title": {
             "type": "string",
-            "maxLength": 200,
+            "maxLength": 500,
             "minLength": 1,
             "pattern": "\\S",
             "title": "Title"
           },
           "description": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 4000,
             "minLength": 1,
             "pattern": "\\S",
             "title": "Description"
@@ -252,6 +281,36 @@
             "title": "Has Free Trial",
             "default": false
           },
+          "free_preview_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Preview Type",
+            "description": "Preview type from the catalog; not a link"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label",
+            "description": "Paid-content label; null for free content"
+          },
           "duration": {
             "anyOf": [
               {
@@ -264,7 +323,8 @@
                 "type": "null"
               }
             ],
-            "title": "Duration"
+            "title": "Duration",
+            "description": "Not present in the supplied catalog"
           },
           "lessons_count": {
             "anyOf": [
@@ -278,9 +338,46 @@
             ],
             "title": "Lessons Count"
           },
+          "stage_fit": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "idea",
+                "launch",
+                "growth"
+              ]
+            },
+            "type": "array",
+            "title": "Stage Fit"
+          },
+          "count_ratings": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count Ratings"
+          },
+          "bayesian_rating": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bayesian Rating"
+          },
           "why_recommended": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 4000,
             "minLength": 1,
             "pattern": "\\S",
             "title": "Why Recommended"
@@ -290,7 +387,47 @@
             "maxLength": 200,
             "minLength": 1,
             "pattern": "\\S",
-            "title": "Next Step"
+            "title": "Next Step",
+            "description": "Text of the single primary button"
+          },
+          "secondary_action": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secondary Action",
+            "description": "Text of the optional secondary link"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "Catalog `url` value, unchanged"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url",
+            "description": "Catalog `image_url` value, unchanged"
           },
           "preview_url": {
             "anyOf": [
@@ -304,7 +441,18 @@
                 "type": "null"
               }
             ],
-            "title": "Preview Url"
+            "title": "Preview Url",
+            "description": "Verified preview destination; null when none is known"
+          },
+          "free": {
+            "type": "string",
+            "enum": [
+              "free",
+              "paid",
+              "by subscription"
+            ],
+            "title": "Free",
+            "default": "free"
           }
         },
         "additionalProperties": false,
@@ -344,33 +492,62 @@
             "type": "string",
             "enum": [
               "mock",
-              "ml_production"
+              "ml_production",
+              "lexical"
             ],
             "title": "Engine Mode"
           },
           "data_loaded": {
             "type": "boolean",
-            "title": "Data Loaded"
+            "title": "Data Loaded",
+            "description": "Catalog and embeddings are loaded by the serving engine"
+          },
+          "catalog_loaded": {
+            "type": "boolean",
+            "title": "Catalog Loaded",
+            "description": "The real catalog file is present and valid"
+          },
+          "catalog_items": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Catalog Items"
+          },
+          "degraded": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Degraded",
+            "description": "Reasons why responses are not full-specification recommendations"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "engine_mode",
-          "data_loaded"
+          "data_loaded",
+          "catalog_loaded",
+          "catalog_items",
+          "degraded"
         ],
         "title": "HealthResponse"
       },
       "RecommendationsResponse": {
         "properties": {
+          "mode": {
+            "type": "string",
+            "const": "recommendations",
+            "title": "Mode",
+            "default": "recommendations"
+          },
           "block_1": {
             "items": {
               "$ref": "#/components/schemas/ContentCard"
             },
             "type": "array",
             "maxItems": 5,
-            "minItems": 5,
-            "title": "Block 1"
+            "title": "Block 1",
+            "description": "Up to five real materials; may shrink after exclusions"
           },
           "block_2": {
             "items": {
@@ -378,7 +555,6 @@
             },
             "type": "array",
             "maxItems": 3,
-            "minItems": 3,
             "title": "Block 2"
           },
           "telemetry": {
@@ -407,16 +583,34 @@
           },
           "title": {
             "type": "string",
-            "maxLength": 200,
+            "maxLength": 500,
             "minLength": 1,
-            "pattern": "\\S",
             "title": "Title"
           },
           "description": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 4000,
             "minLength": 1,
             "title": "Description"
+          },
+          "next_step": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Next Step",
+            "default": "Прочитать историю"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           },
           "preview_url": {
             "anyOf": [
@@ -431,6 +625,37 @@
               }
             ],
             "title": "Preview Url"
+          },
+          "item_type": {
+            "type": "string",
+            "enum": [
+              "article",
+              "document",
+              "course",
+              "webinar",
+              "podcast",
+              "calculator",
+              "glossary"
+            ],
+            "title": "Item Type",
+            "default": "article"
+          },
+          "free": {
+            "type": "string",
+            "const": "free",
+            "title": "Free",
+            "default": "free"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
           }
         },
         "additionalProperties": false,
@@ -453,42 +678,65 @@
                   "quick_answer",
                   "tool",
                   "learn",
-                  "unspecified"
+                  "unspecified",
+                  "browse"
                 ]
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Need"
+            "title": "Need",
+            "description": "Q1 answer; null when skipped"
           },
           "cluster": {
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 200,
-                "minLength": 1,
-                "pattern": "\\S"
+                "enum": [
+                  "launch_start",
+                  "taxes_law",
+                  "money",
+                  "marketing_sales",
+                  "marketplaces",
+                  "team",
+                  "processes",
+                  "strategy",
+                  "unknown"
+                ]
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Cluster"
+            "title": "Cluster",
+            "description": "Q2 answer; 'unknown' for 'Other or not sure', null when skipped"
           },
           "industry": {
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 200,
-                "minLength": 1,
-                "pattern": "\\S"
+                "enum": [
+                  "retail",
+                  "ecom",
+                  "marketplace",
+                  "wholesale",
+                  "services",
+                  "b2b",
+                  "horeca",
+                  "finance_insurance",
+                  "accounting",
+                  "manufacturing",
+                  "construction_real_estate",
+                  "transport_logistics"
+                ]
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Industry"
+            "title": "Industry",
+            "description": "Q3 answer; null when skipped"
           },
           "user_level": {
             "type": "string",
@@ -499,12 +747,55 @@
               "unknown"
             ],
             "title": "User Level",
+            "description": "Level already known to the client; the server only raises it",
             "default": "unknown"
+          },
+          "first_click_item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Click Item Id",
+            "description": "item_id of the first clicked card; raises the level, never lowers it"
           },
           "is_skipped": {
             "type": "boolean",
             "title": "Is Skipped",
+            "description": "Onboarding skipped entirely: browse mode",
             "default": false
+          },
+          "excluded_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Excluded Ids"
+          },
+          "free_step_item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Step Item Id",
+            "description": "Opened free material in this session; checked against catalog"
           }
         },
         "additionalProperties": false,
