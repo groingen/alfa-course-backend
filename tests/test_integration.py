@@ -52,6 +52,24 @@ def test_real_profiles(client, engine, profile):
     assert result["telemetry"]["synthetic"] is False
 
 
+def test_empty_source_duration_is_optional(engine):
+    row = engine.raw.get_recommendations({"need": "route"})["block_1"][0]
+    item = engine.raw.source_metadata[row["item_id"]]
+    original = item.get("duration")
+    try:
+        for empty in ("", "   ", None):
+            item["duration"] = empty
+            assert engine._card(row).duration is None
+    finally:
+        item["duration"] = original
+
+
+def test_skipped_need_finance_b2b_launch(client):
+    response = client.post("/api/recommendations", json={
+        "cluster": "money", "industry": "b2b", "user_level": "launch"})
+    assert response.status_code == 200, response.text
+
+
 def test_browse_and_baseline(client, engine):
     response = client.post("/api/recommendations", json={"is_skipped": True}).json()
     assert response["mode"] == "browse" and len(response["layer_2_showcase"]) == 9

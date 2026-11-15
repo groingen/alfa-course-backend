@@ -34,7 +34,6 @@ services:
     restart: unless-stopped
 
 networks:
-  alfa_network:
-    name: alfa_network
+  alfa_network: {}
 volumes:
   model-cache:

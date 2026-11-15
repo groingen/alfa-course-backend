@@ -69,7 +69,7 @@ class PackageEngine(BaseRecommendationEngine):
                            count_ratings=card.get("ratings_count"), bayesian_rating=card.get("bayes_rating"),
                            why_recommended=clean(card.get("why_recommended")) or "Материал из каталога Альфа-Курса.",
                            next_step=card.get("next_step") or "Открыть материал",
-                           duration=source.get('duration'),
+                           duration=clean(source.get('duration')) or None,
                            url=self._url(card.get("url"), kind), image_url=self._url(card.get("image_url"), kind, True),
                            preview_url=None)
 
