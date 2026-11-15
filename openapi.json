@@ -203,9 +203,8 @@
               "$ref": "#/components/schemas/ContentCard"
             },
             "type": "array",
-            "maxItems": 3,
             "title": "Layer 3 Courses",
-            "description": "Empty when fewer than two courses have previews"
+            "description": "All courses in the supplied catalog; the UI may show a short preview first"
           },
           "layer_4_navigation": {
             "items": {

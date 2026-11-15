@@ -43,7 +43,8 @@ def test_cold_start_and_browse(client):
     browse = client.get("/api/browse").json()
     assert len(browse["layer_4_navigation"]) == 8
     assert [card["item_type"] for card in browse["layer_2_showcase"][:3]] == ["article", "podcast", "webinar"]
-    assert all(card["is_paid"] and card["has_free_trial"] for card in browse["layer_3_courses"])
+    assert all(card["item_type"] == "course" for card in browse["layer_3_courses"])
+    assert len({card["item_id"] for card in browse["layer_3_courses"]}) == len(browse["layer_3_courses"])
     assert {card["item_type"] for card in browse["layer_2_showcase"]} <= {"article", "podcast", "webinar"}
     assert client.post("/api/recommendations", json={"industry": "horeca"}).status_code == 200  # Q3 only
 

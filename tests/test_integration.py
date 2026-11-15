@@ -56,7 +56,14 @@ def test_browse_and_baseline(client, engine):
     response = client.post("/api/recommendations", json={"is_skipped": True}).json()
     assert response["mode"] == "browse" and len(response["layer_2_showcase"]) == 9
     assert response["layer_1_stories"]
-    assert response["layer_3_courses"] == []
+    courses = response["layer_3_courses"]
+    assert len(courses) == 37
+    assert {c["item_id"] for c in courses} == set(engine.raw.catalog.loc[
+        engine.raw.catalog["item_type"] == "course", "item_id"])
+    assert sum(c["free"] == "free" for c in courses) == 32
+    assert sum(c["free"] == "by subscription" for c in courses) == 4
+    assert sum(c["free"] == "paid" for c in courses) == 1
+    assert any(c["title"] == "Азы финансовой грамотности" for c in courses)
     assert len(response["layer_4_navigation"]) == 8
     assert client.get("/api/browse").status_code == 200
     baseline = client.post("/api/recommendations/baseline", json={"query_topic": "налоги"})
@@ -72,13 +79,14 @@ def test_exclusions_and_free_step(client):
     after = client.post("/api/recommendations", json={**profile, "first_click_item_id": clicked,
                                                      "excluded_ids": [excluded]}).json()
     assert excluded not in {c["item_id"] for c in after["block_1"] + after["block_2"]}
-    assert after["telemetry"]["ladder"]["paid_eligible_after_free_step"]
-    assert after["block_2"][-1]["is_paid"]
+    assert not after["telemetry"]["ladder"]["paid_eligible_after_free_step"]
+    assert all(not card["is_paid"] for card in after["block_2"])
     assert all(not c["is_paid"] for c in after["block_2"][:2])
     assert client.post("/api/recommendations", json={**profile, "first_click_item_id": "missing"}).status_code == 422
     assert client.post("/api/recommendations", json={**profile, "completed_free_step": True}).status_code == 422
     remembered = client.post("/api/recommendations", json={**profile, "free_step_item_id": clicked}).json()
     assert remembered["telemetry"]["ladder"]["paid_eligible_after_free_step"]
+    assert remembered["block_2"][-1]["is_paid"]
     assert client.post("/api/recommendations", json={**profile, "free_step_item_id": "missing"}).status_code == 422
 
 
