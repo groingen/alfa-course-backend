@@ -2,12 +2,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import {spawn} from 'node:child_process';
 const dir=fs.mkdtempSync(os.tmpdir()+'/alfa-ui-');
-const chrome=spawn(process.env.CHROME_BIN||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless=new','--no-first-run','--no-default-browser-check','--remote-debugging-port=0',`--user-data-dir=${dir}`,'about:blank'],{stdio:'ignore'});
+const chrome=spawn(process.env.CHROME_BIN||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless=new',...(process.env.CI?['--no-sandbox']:[]),'--no-first-run','--no-default-browser-check','--remote-debugging-port=0',`--user-data-dir=${dir}`,'about:blank'],{stdio:['ignore','ignore','pipe']});
+let chromeError='';chrome.stderr.on('data',data=>{chromeError+=data});chrome.on('error',error=>{chromeError+=error.message});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let ws;
 const guard=setTimeout(()=>{chrome.kill();process.exit(1)},90000);
 try{
  let port;for(let i=0;i<100&&!port;i++){await sleep(100);try{port=parseInt(fs.readFileSync(dir+'/DevToolsActivePort','utf8'))}catch{}}
+ if(!port)throw Error('Chrome did not start: '+chromeError);
  const ver=await(await fetch(`http://127.0.0.1:${port}/json/version`)).json();ws=new WebSocket(ver.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
  let id=0;const pending=new Map(),errors=[];ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){pending.get(m.id)?.(m);pending.delete(m.id)}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text)};
  const send=(method,params={},sessionId)=>new Promise(r=>{const i=++id;pending.set(i,r);ws.send(JSON.stringify({id:i,method,params,sessionId}))});
