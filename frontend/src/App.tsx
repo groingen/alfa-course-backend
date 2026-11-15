@@ -6,24 +6,25 @@ const readSaved=():Card[]=>{try{const v=JSON.parse(localStorage.getItem('alfa-sa
 const headings:Record<string,string>={launch_start:'От идеи к своему делу',marketing:'Найдите своих клиентов',money:'Разберитесь с финансами',taxes_law:'Налоги и право — по делу',marketplaces:'Развивайте продажи на маркетплейсах',team:'Соберите сильную команду',operations:'Освободите время для бизнеса',strategy:'Найдите следующую точку роста'}
 function Brand(){return <span className="brand-name">Альфа Курс</span>}
 function safeLink(url:string|null){try{const u=new URL(url||'');return u.protocol==='https:'&&u.hostname==='kurs.alfabank.ru'?u.href:null}catch{return null}}
-function Material({item,featured=false,saved,onSave,onHide,onOpen}:{item:Card;featured?:boolean;saved:boolean;onSave:()=>void;onHide?:(reason:string)=>void;onOpen?:()=>void}){
+function Material({item,featured=false,saved,onSave,onHide,onOpen,onComplete,completed=false}:{item:Card;featured?:boolean;saved:boolean;onSave:()=>void;onHide?:(reason:string)=>void;onOpen?:()=>void;onComplete?:()=>void;completed?:boolean}){
  const href=safeLink(item.url);
  return <article data-item-id={item.item_id} data-free={item.free==='free'} className={`material ${featured?'featured':''}`}>
  <div className="card-art">{item.image_url&&<img src={item.image_url} alt="" loading={featured?'eager':'lazy'} onError={e=>{e.currentTarget.hidden=true}}/>}<span className="format-label">{kinds[item.item_type]||'Материал'}{item.duration?` · ${item.duration}`:''}</span><button className={`save ${saved?'is-saved':''}`} aria-label={saved?'Убрать из сохранённого':'Сохранить материал'} aria-pressed={saved} onClick={onSave}>{saved?'♥':'♡'}</button></div>
  <div className="material-content">{featured&&<span className="eyebrow">Начните здесь</span>}<div className="access">{item.free==='free'?'Бесплатно':item.free==='paid'?'Платный материал':item.free==='by subscription'?'По подписке Курс+':'Условия на странице материала'}</div><h3>{href?<a href={href} target="_blank" rel="noopener noreferrer" onClick={onOpen}>{item.title}</a>:item.title}</h3><p className="description">{item.description}</p>{item.why_recommended&&<details className="reason" open={featured||undefined}><summary>Почему это подходит</summary><p>{item.why_recommended}</p></details>}<div className="card-bottom">{href?<a className={featured?'primary':'open-link'} href={href} target="_blank" rel="noopener noreferrer" onClick={onOpen}>{item.next_step||'Открыть материал'} <span aria-hidden="true">↗</span><span className="sr-only"> (в новой вкладке)</span></a>:<span className="unavailable">Ссылка уточняется</span>}{onHide&&<details className="feedback"><summary aria-label={`Обратная связь: ${item.title}`}>Не подходит?</summary><div><button onClick={()=>onHide('Уже знаю')}>Уже знаю</button><button onClick={()=>onHide('Не подходит')}>Не по моей задаче</button></div></details>}</div></div>
+ {onComplete&&<button className="text-button complete-step" onClick={onComplete} disabled={completed} aria-label={`${completed?'Изучено':'Изучил материал'}: ${item.title}`}>{completed?'✓ Вы отметили как изученное':'Изучил материал'}</button>}
  </article>
 }
 function App(){
  const [screen,setScreen]=useState<'onboarding'|'results'|'saved'>('onboarding'),[step,setStep]=useState(0),[profile,setProfile]=useState<Profile>({}),[submitted,setSubmitted]=useState<Profile>({});
  const [data,setData]=useState<Result|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[retry,setRetry]=useState(0),[excluded,setExcluded]=useState<string[]>([]);
  const [saved,setSaved]=useState<Card[]>(readSaved),[notice,setNotice]=useState(''),[undo,setUndo]=useState<string|null>(null),[format,setFormat]=useState('all'),[free,setFree]=useState(false),[search,setSearch]=useState(''),[demo,setDemo]=useState(false),[compare,setCompare]=useState(false);
- const titleRef=useRef<HTMLHeadingElement>(null),generationRef=useRef(0),openedRef=useRef(new Set<string>());
+ const titleRef=useRef<HTMLHeadingElement>(null),generationRef=useRef(0),openedRef=useRef(new Set<string>()),resolvedLevel=useRef<string>('unknown');
+ const rememberLevel=(result:Result)=>{const level=result.telemetry?.profile_resolved?.user_level;const order=['unknown','idea','launch','growth'];if(level&&order.indexOf(level)>order.indexOf(resolvedLevel.current))resolvedLevel.current=level};
  useEffect(()=>{try{localStorage.removeItem('alfa-saved-v1');localStorage.setItem('alfa-saved-real-v2',JSON.stringify(saved))}catch{setNotice('Браузер не разрешил сохранить список. Он доступен до закрытия страницы.')}},[saved]);
- useEffect(()=>{const level=data?.telemetry?.profile_resolved?.user_level;const order=['unknown','idea','launch','growth'];if(level)setSubmitted(p=>order.indexOf(level)>order.indexOf(p.user_level||'unknown')?{...p,user_level:level}:p)},[data]);
- useEffect(()=>{if(screen!=='results')return;const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),45000);setBusy(true);setError('');recommendations(submitted,excluded,controller.signal).then(setData).catch(e=>{if(!controller.signal.aborted)setError(e.message);else if(!disposed)setError('Подбор занимает больше времени, чем обычно. Попробуйте ещё раз.')}).finally(()=>{if(!disposed){setBusy(false);clearTimeout(timer)}});let disposed=false;return()=>{disposed=true;clearTimeout(timer);controller.abort()}},[screen,submitted,excluded,retry]);
+ useEffect(()=>{if(screen!=='results')return;generationRef.current++;const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),45000);setBusy(true);setError('');recommendations({...submitted,user_level:resolvedLevel.current},excluded,controller.signal).then(result=>{if(!disposed){rememberLevel(result);setData(result)}}).catch(e=>{if(disposed)return;if(!controller.signal.aborted)setError(e.message);else setError('Подбор занимает больше времени, чем обычно. Попробуйте ещё раз.')}).finally(()=>{if(!disposed){setBusy(false);clearTimeout(timer)}});let disposed=false;return()=>{disposed=true;generationRef.current++;clearTimeout(timer);controller.abort()}},[screen,submitted,excluded,retry]);
  useEffect(()=>{titleRef.current?.focus()},[screen,step]);
  const resetFilters=()=>{setFormat('all');setFree(false);setSearch('')};
- const finish=(p:Profile)=>{generationRef.current++;openedRef.current.clear();setProfile(p);setSubmitted(p);setExcluded([]);setData(null);setCompare(false);resetFilters();setScreen('results');window.scrollTo(0,0)};
+ const finish=(p:Profile)=>{generationRef.current++;openedRef.current.clear();resolvedLevel.current=p.user_level||'unknown';setProfile(p);setSubmitted(p);setExcluded([]);setData(null);setCompare(false);resetFilters();setScreen('results');window.scrollTo(0,0)};
  const edit=()=>{generationRef.current++;openedRef.current.clear();setScreen('onboarding');setStep(0);setCompare(false);window.scrollTo(0,0)};
  const fields=['need','cluster','industry'] as const,key=fields[step], options=[needs,topics,industries][step];
  const next=(skip=false)=>{const p={...profile,is_skipped:false};if(skip)delete p[key];setProfile(p);if(step<2)setStep(step+1);else finish(p)};
@@ -36,17 +37,19 @@ function App(){
   const shown=[...(data.block_1||[]),...(data.block_2||[])];
   const used=new Set(shown.map(card=>card.item_id));
   const controller=new AbortController();
-  recommendations({...submitted,first_click_item_id:clicked.item_id},
+  const timer=setTimeout(()=>controller.abort(),45000);
+  recommendations({...submitted,user_level:resolvedLevel.current,first_click_item_id:clicked.item_id},
    [...new Set([...excluded,...used])].slice(0,200),controller.signal)
-   .then(next=>setData(previous=>{
+   .then(next=>{if(generation!==generationRef.current)return;rememberLevel(next);setData(previous=>{
     if(generation!==generationRef.current||previous?.mode!=='personalized'||next.mode!=='personalized')return previous;
     const existing=new Set([...(previous.block_1||[]),...(previous.block_2||[])].map(card=>card.item_id));
     const candidates=(next.block_1||[]).filter(card=>!existing.has(card.item_id));
     const addition=candidates.find(card=>card.item_type===clicked.item_type)||candidates[0];
-    return addition?{...previous,block_1:[...(previous.block_1||[]),addition]}:previous;
-   })).catch(()=>{if(generation===generationRef.current)openedRef.current.delete(clicked.item_id)});
+    return {...previous,telemetry:next.telemetry,block_1:addition?[...(previous.block_1||[]),addition]:previous.block_1};
+   })}).catch(()=>{if(generation===generationRef.current){openedRef.current.delete(clicked.item_id);setNotice('Не удалось обновить рекомендации. Откройте материал ещё раз.')}}).finally(()=>clearTimeout(timer));
  };
- const render=(c:Card,featured=false,feedback=true)=><Material key={c.item_id} item={c} featured={featured} saved={saved.some(x=>x.item_id===c.item_id)} onSave={()=>save(c)} onHide={feedback?(why)=>hide(c,why):undefined} onOpen={()=>open(c)}/>;
+ const complete=(c:Card)=>{generationRef.current++;setSubmitted(p=>({...p,user_level:resolvedLevel.current,free_step_item_id:c.item_id}));setNotice('Вы отметили материал как изученный. Подбираем продолжение. Платные варианты появятся, если есть подходящие.');};
+ const render=(c:Card,featured=false,feedback=true)=><Material key={c.item_id} item={c} featured={featured} saved={saved.some(x=>x.item_id===c.item_id)} onSave={()=>save(c)} onHide={feedback?(why)=>hide(c,why):undefined} onOpen={()=>open(c)} onComplete={screen==='results'&&data?.mode==='personalized'&&c.free==='free'?()=>complete(c):undefined} completed={submitted.free_step_item_id===c.item_id}/>;
  const browseCourses=data?.mode==='browse'?(data.courses||[]):[];
  const visibleBrowseCourses=format==='course'||free||!!search.trim()?browseCourses:browseCourses.slice(0,3);
  const main=data?.mode==='browse'?[...(data.stories||[]),...(data.showcase||[]),...visibleBrowseCourses]:data?.block_1||[];
