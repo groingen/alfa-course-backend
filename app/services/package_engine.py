@@ -85,7 +85,6 @@ class PackageEngine(BaseRecommendationEngine):
             stages = set(row["stage_fit_list"])
             payload["clicked_level"] = {frozenset({"idea"}): "L1", frozenset({"growth"}): "L4",
                                         frozenset({"launch", "growth"}): "L3"}.get(frozenset(stages))
-            payload["completed_free_step"] = row["free"] == "free"
         if profile.free_step_item_id:
             opened = self.raw.catalog[self.raw.catalog.item_id == profile.free_step_item_id]
             if opened.empty or opened.iloc[0]["free"] != "free":

@@ -98,7 +98,7 @@ class BrowseResponse(Contract):
     mode: Literal["browse"] = "browse"
     layer_1_stories: list[Story] = Field(max_length=3, description="Empty when hidden")
     layer_2_showcase: list[ContentCard] = Field(max_length=10, description="Empty when fewer than four are available")
-    layer_3_courses: list[ContentCard] = Field(max_length=3, description="Empty when fewer than two courses have previews")
+    layer_3_courses: list[ContentCard] = Field(description="All courses in the supplied catalog; the UI may show a short preview first")
     layer_4_navigation: list[Text] = Field(min_length=8, max_length=8)
     telemetry: dict[str, Any] = Field(default_factory=dict)
 
@@ -107,9 +107,11 @@ class BrowseResponse(Contract):
         if any(card.is_paid or card.item_type not in {"article", "podcast", "webinar"}
                for card in self.layer_2_showcase):
             raise ValueError("Showcase holds free articles, podcasts and webinars only")
-        if any(not (card.item_type == "course" and card.is_paid and card.has_free_trial)
-               for card in self.layer_3_courses):
-            raise ValueError("Browse courses must be paid courses with free trials")
+        if any(card.item_type != "course" for card in self.layer_3_courses):
+            raise ValueError("Browse course list contains a non-course item")
+        course_ids = [card.item_id for card in self.layer_3_courses]
+        if len(course_ids) != len(set(course_ids)):
+            raise ValueError("Browse course list contains duplicate items")
         ids = [c.item_id for c in self.layer_1_stories] + [c.item_id for c in self.layer_2_showcase]
         if len(set(ids)) != len(ids):
             raise ValueError("Stories and showcase must not repeat items")

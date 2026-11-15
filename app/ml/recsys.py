@@ -941,22 +941,19 @@ class RecommendationEngine:
                 for r in layer_2_rows
             ]
 
-        trial_courses = safe_df[
-            (safe_df["item_type"] == "course")
-            & (safe_df["free"] != "free")
-            & (safe_df["has_free_trial"] == True)
-        ].head(3)
-        layer_3 = (
-            [
-                self._format_card(
-                    row, need="browse", cluster_key="unknown",
-                    industry=None, user_level="unknown"
-                )
-                for _, row in trial_courses.iterrows()
-            ]
-            if len(trial_courses) >= 2
-            else []
+        # Browsing is not a personalized recommendation: expose every course
+        # to the course filter, including free and growth-stage courses.
+        all_courses = self.catalog[self.catalog["item_type"] == "course"].sort_values(
+            by=["ratings_count", "bayes_rating", "published_at", "item_id"],
+            ascending=[False, False, False, True],
         )
+        layer_3 = [
+            self._format_card(
+                row, need="browse", cluster_key="unknown",
+                industry=None, user_level="unknown"
+            )
+            for _, row in all_courses.iterrows()
+        ]
 
         layer_4 = [
             {"cluster_id": k, "title": v["name"]}

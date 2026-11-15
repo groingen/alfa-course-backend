@@ -86,9 +86,11 @@ def check(engine: RecommendationEngine) -> None:
     assert browse["telemetry"]["stage2_executed"] is False
     cards = browse["stories"] + browse["showcase"] + browse["courses"]
     assert len({c["item_id"] for c in cards}) == len(cards)
-    assert all(c["free"] == "free" or c["has_free_trial"] for c in cards)
-    assert all(set(c["stage_fit"]) != {"growth"} for c in cards)
-    print(f"PASS browse: {len(cards)} cards")
+    assert all(c["free"] == "free" for c in browse["stories"] + browse["showcase"])
+    assert all(set(c["stage_fit"]) != {"growth"} for c in browse["stories"] + browse["showcase"])
+    expected_courses = engine.catalog[engine.catalog["item_type"] == "course"]
+    assert {c["item_id"] for c in browse["courses"]} == set(expected_courses["item_id"])
+    print(f"PASS browse: {len(cards)} cards, {len(browse['courses'])} courses")
 
 
 if __name__ == "__main__":
