@@ -8,7 +8,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let ws;
 const guard=setTimeout(()=>{chrome.kill();process.exit(1)},90000);
 try{
- let port;for(let i=0;i<100&&!port;i++){await sleep(100);try{port=parseInt(fs.readFileSync(dir+'/DevToolsActivePort','utf8'))}catch{}}
+ let port;for(let i=0;i<300&&!port;i++){await sleep(100);try{port=parseInt(fs.readFileSync(dir+'/DevToolsActivePort','utf8'))}catch{}}
  if(!port)throw Error('Chrome did not start: '+chromeError);
  const ver=await(await fetch(`http://127.0.0.1:${port}/json/version`)).json();ws=new WebSocket(ver.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
  let id=0;const pending=new Map(),errors=[];ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){pending.get(m.id)?.(m);pending.delete(m.id)}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text)};
